@@ -1,5 +1,5 @@
 
-<div>
+<div id="featured-products-carousel-wrapper">
     <section class="featured-products-modern section-padding">
         <div class="container">
             <div class="section-header text-center mb-5">
@@ -371,13 +371,17 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const track = document.querySelector('.carousel-track');
-            const slides = document.querySelectorAll('.carousel-slide');
-            const prevBtn = document.querySelector('.carousel-nav.prev');
-            const nextBtn = document.querySelector('.carousel-nav.next');
-            const pagination = document.querySelector('.carousel-pagination');
+            // Limitado al contenedor propio para no leer los slides de otros carruseles
+            const wrapper = document.getElementById('featured-products-carousel-wrapper');
+            if (!wrapper) return;
 
-            if (!track || slides.length === 0) return;
+            const track = wrapper.querySelector('.carousel-track');
+            const slides = wrapper.querySelectorAll('.carousel-slide');
+            const prevBtn = wrapper.querySelector('.carousel-nav.prev');
+            const nextBtn = wrapper.querySelector('.carousel-nav.next');
+            const pagination = wrapper.querySelector('.carousel-pagination');
+
+            if (!track || !pagination || slides.length === 0) return;
 
             let currentIndex = 0;
             let autoSlideInterval;
@@ -389,6 +393,10 @@
                 return 5;
             }
 
+            function getMaxIndex() {
+                return Math.max(0, slides.length - getVisibleSlides());
+            }
+
             function updateCarousel() {
                 const visibleSlides = getVisibleSlides();
                 const slideWidth = 100 / visibleSlides;
@@ -397,21 +405,15 @@
             }
 
             function moveSlide(direction) {
-                const visibleSlides = getVisibleSlides();
-                const maxIndex = slides.length - visibleSlides;
-
-                currentIndex += direction;
-
-                if (currentIndex < 0) currentIndex = maxIndex;
-                if (currentIndex > maxIndex) currentIndex = 0;
-
+                const maxIndex = getMaxIndex();
+                currentIndex = (currentIndex + direction + (maxIndex + 1)) % (maxIndex + 1);
                 updateCarousel();
             }
 
             function createDots() {
                 pagination.innerHTML = '';
-                const visibleSlides = getVisibleSlides();
-                const maxIndex = slides.length - visibleSlides;
+                const maxIndex = getMaxIndex();
+                currentIndex = Math.min(currentIndex, maxIndex);
 
                 for (let i = 0; i <= maxIndex; i++) {
                     const dot = document.createElement('div');
@@ -435,6 +437,8 @@
             }
 
             function startAutoSlide() {
+                stopAutoSlide();
+                if (getMaxIndex() === 0) return; // Todos los productos caben: no hace falta avanzar
                 autoSlideInterval = setInterval(() => moveSlide(1), 5000);
             }
 
@@ -456,9 +460,11 @@
             window.addEventListener('resize', () => {
                 createDots();
                 updateCarousel();
+                startAutoSlide();
             });
 
             createDots();
+            updateCarousel();
             startAutoSlide();
         });
     </script>

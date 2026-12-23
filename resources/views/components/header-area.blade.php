@@ -119,7 +119,7 @@
                 </div>
                 <div class="icon-btn cart-trigger" id="cart-open">
                     <i class='bx bx-shopping-bag'></i>
-                    <span class="badge" id="contadorCarritoWeb">0</span>
+                    <span class="badge" id="contadorCarritoWeb" hidden>0</span>
                 </div>
                 <div class="icon-btn theme-toggle" id="theme-toggle">
                     <i class='bx bx-moon moon'></i>
@@ -600,6 +600,10 @@
             align-items: center;
             justify-content: center;
             font-weight: bold;
+        }
+
+        .badge[hidden] {
+            display: none !important;
         }
 
         /* Dark Mode Toggle */

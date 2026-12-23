@@ -416,10 +416,25 @@ function cargarItemsCarritoBD() {
     } catch (error) {
 
     }
+
+    // Carrito vacío: no consultar la base de datos (evita el 500 de /get/item)
+    if (myIds.length === 0) {
+        var cartMenuVacio = document.getElementById("cart-menu");
+        if (cartMenuVacio) cartMenuVacio.innerHTML = "";
+        var inputHiddenVacio = document.getElementById("input-hidden");
+        if (inputHiddenVacio) inputHiddenVacio.innerHTML = "";
+        return;
+    }
+
     realizarConsulta(myIds);
 }
 
 function realizarConsulta(ids) {
+    // No consultar si no hay ids
+    if (!ids || ids.length === 0) {
+        return;
+    }
+
     // Realizar la petición Ajax
     var csrfToken = token;
 
