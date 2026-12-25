@@ -63,6 +63,9 @@ body {
   overflow-x: clip;
 }
 
+/* Evita scroll lateral mientras los bloques esperan a la izquierda o derecha. */
+main { overflow-x: clip; }
+
 img { max-width: 100%; display: block; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
@@ -387,7 +390,7 @@ p { margin: 0; }
 .hero-stage img {
   width: 100%; height: 100%; object-fit: contain; border-radius: 28px;
   filter: drop-shadow(0 26px 26px rgba(12, 14, 19, .18));
-  animation: floaty 7s ease-in-out infinite;
+  animation: floaty 7s ease-in-out infinite, heroZoom 9s ease-in-out infinite alternate;
 }
 .float-card {
   position: absolute; z-index: 3;
@@ -435,27 +438,27 @@ p { margin: 0; }
 /* ==========================================================================
    Hero slider (portada)
    ========================================================================== */
-.hero-slider { --slide: 0; --hero-duration: 7000ms; }
+.hero-slider { --slide: 0; --enter-x: 1; --hero-duration: 4000ms; }
 .hero-viewport { overflow: hidden; }
 .hero-copy .btn:focus-visible { outline-offset: -3px; }
 .hero-track {
   display: flex; align-items: stretch;
   transform: translateX(calc(var(--slide, 0) * -100%));
-  transition: transform .85s cubic-bezier(.22, .8, .2, 1);
+  transition: transform 1s cubic-bezier(.72, 0, .18, 1);
   will-change: transform;
   touch-action: pan-y;
 }
 .hero-slide { flex: 0 0 100%; min-width: 100%; }
 .hero-slide.hero-grid { padding-bottom: 6px; }
 
-.hero-slide.is-active .hero-copy > * { animation: heroCopyIn .8s cubic-bezier(.2, .7, .2, 1) both; }
-.hero-slide.is-active .hero-copy > *:nth-child(1) { animation-delay: .05s; }
-.hero-slide.is-active .hero-copy > *:nth-child(2) { animation-delay: .12s; }
-.hero-slide.is-active .hero-copy > *:nth-child(3) { animation-delay: .22s; }
-.hero-slide.is-active .hero-copy > *:nth-child(4) { animation-delay: .32s; }
-.hero-slide.is-active .hero-copy > *:nth-child(5) { animation-delay: .42s; }
-.hero-slide.is-active .hero-visual { animation: heroVisualIn .95s cubic-bezier(.2, .7, .2, 1) both; }
-.hero-slide.is-active .hero-stage { animation: heroStageIn 1s cubic-bezier(.2, .7, .2, 1) .08s both; }
+.hero-slide.is-active .hero-copy > * { animation: heroCopyIn .9s cubic-bezier(.18, 1.08, .32, 1) both; }
+.hero-slide.is-active .hero-copy > *:nth-child(1) { animation-delay: .03s; }
+.hero-slide.is-active .hero-copy > *:nth-child(2) { animation-delay: .09s; }
+.hero-slide.is-active .hero-copy > *:nth-child(3) { animation-delay: .15s; }
+.hero-slide.is-active .hero-copy > *:nth-child(4) { animation-delay: .21s; }
+.hero-slide.is-active .hero-copy > *:nth-child(5) { animation-delay: .27s; }
+.hero-slide.is-active .hero-visual { animation: heroVisualIn 1s cubic-bezier(.16, 1.12, .3, 1) both; }
+.hero-slide.is-active .hero-stage { animation: heroStageIn 1s cubic-bezier(.2, 1.32, .34, 1) .05s both; }
 
 .hero-controls { display: flex; align-items: center; gap: 16px; padding: 0 0 22px; }
 .hero-dots { display: flex; align-items: center; gap: 2px; }
@@ -472,9 +475,8 @@ p { margin: 0; }
   background: linear-gradient(90deg, #FFB25C, #FF8700);
   transform-origin: left center; transform: scaleX(0);
 }
-.hero-dot.is-active .hero-dot-fill { animation: heroProgress var(--hero-duration, 7000ms) linear forwards; }
+.hero-dot.is-active .hero-dot-fill { animation: heroProgress var(--hero-duration, 4000ms) linear forwards; }
 .hero-slider.is-paused .hero-dot.is-active .hero-dot-fill { animation-play-state: paused; }
-.hero-slider.is-static .hero-dot.is-active .hero-dot-fill { animation: none; transform: scaleX(1); }
 .hero-count { font-size: 12.5px; font-weight: 700; letter-spacing: .16em; color: rgba(255, 255, 255, .45); font-variant-numeric: tabular-nums; }
 .hero-count strong { color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .04em; margin-right: 2px; }
 .hero-arrows { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -491,19 +493,22 @@ p { margin: 0; }
 .hero-pause .icon-play { display: none; }
 .hero-pause[aria-pressed="true"] .icon-pause { display: none; }
 .hero-pause[aria-pressed="true"] .icon-play { display: block; }
-.hero-slider.is-static .hero-pause { display: none; }
 
 @keyframes heroCopyIn {
-  from { opacity: 0; transform: translateY(30px); filter: blur(5px); }
+  from { opacity: 0; transform: translateY(38px) scale(.97); filter: blur(7px); }
   to { opacity: 1; transform: none; filter: blur(0); }
 }
 @keyframes heroVisualIn {
-  from { opacity: 0; transform: translateX(56px) scale(.95); }
+  from { opacity: 0; transform: translateX(calc(var(--enter-x, 1) * 86px)) scale(.9) rotate(calc(var(--enter-x, 1) * 3deg)); }
   to { opacity: 1; transform: none; }
 }
 @keyframes heroStageIn {
-  from { opacity: 0; transform: scale(.9) rotate(-2deg); }
+  from { opacity: 0; transform: scale(.84) rotate(-5deg); }
   to { opacity: 1; transform: none; }
+}
+@keyframes heroZoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.045); }
 }
 @keyframes heroProgress {
   from { transform: scaleX(0); }
@@ -1450,14 +1455,47 @@ html[data-theme="dark"] .map-frame {
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.82); } }
 
-.reveal { opacity: 0; transform: translateY(22px); transition: opacity .7s cubic-bezier(.2, .7, .2, 1), transform .7s cubic-bezier(.2, .7, .2, 1); }
+/* Animación al hacer scroll: el JS agrega .reveal y luego .in.
+   Al terminar, el JS quita las clases para no afectar el hover ni las
+   transiciones propias de cada bloque. */
+.reveal {
+  opacity: 0;
+  transition:
+    opacity .7s cubic-bezier(.2, .7, .2, 1),
+    transform .85s cubic-bezier(.16, 1, .3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.reveal[data-reveal="fade"] { transform: none; }
+.reveal[data-reveal="up"] { transform: translate3d(0, 34px, 0); }
+.reveal[data-reveal="left"] { transform: translate3d(-52px, 0, 0); }
+.reveal[data-reveal="right"] { transform: translate3d(52px, 0, 0); }
+.reveal[data-reveal="zoom"] { transform: scale(.9); }
+.reveal[data-reveal="zoom-up"] { transform: translate3d(0, 28px, 0) scale(.94); }
 .reveal.in { opacity: 1; transform: none; }
+
+@media print {
+  .reveal { opacity: 1 !important; transform: none !important; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .ticker-track { animation: none; }
-  .reveal { opacity: 1 !important; transform: none !important; }
+
+  /* Las animaciones al hacer scroll también se mantienen. */
+  .reveal { transition-duration: .7s, .85s !important; }
+
+  /* El hero conserva su animación de 1 s aunque el sistema reduzca el movimiento. */
+  .hero-track { transition-duration: 1s !important; }
+  .hero-slide.is-active .hero-copy > * { animation-duration: .9s !important; }
+  .hero-slide.is-active .hero-visual { animation-duration: 1s !important; }
+  .hero-slide.is-active .hero-stage { animation-duration: 1s !important; }
+  .hero-stage img { animation-duration: 7s, 9s !important; animation-iteration-count: infinite !important; }
+  .float-card { animation-duration: 7s !important; animation-iteration-count: infinite !important; }
+  .hero-visual::before { animation-duration: 46s !important; animation-iteration-count: infinite !important; }
+  .hero-dot.is-active .hero-dot-fill { animation-duration: var(--hero-duration, 4000ms) !important; }
+  .hero-dot-track { transition-duration: .35s !important; }
 }
 
 /* ==========================================================================

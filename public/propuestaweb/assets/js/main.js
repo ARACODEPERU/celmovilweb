@@ -350,16 +350,15 @@
     const counter = slider.querySelector('[data-slide-current]');
     if (!track || slides.length < 2) return;
 
-    const DURATION = 7000;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const auto = !reduce;
+    const DURATION = 4000;
     let current = Math.max(0, slides.findIndex((s) => s.classList.contains('is-active')));
     let remaining = DURATION, startedAt = 0, timerId = null;
-    let userPaused = false, hoverPaused = false, focusPaused = false;
-    let lastPointerAt = 0;
-    if (!auto) slider.classList.add('is-static');
+    let userPaused = false;
 
-    const isPaused = () => !auto || userPaused || hoverPaused || focusPaused || document.hidden;
+    /* El avance automático siempre está activo, aunque el sistema tenga
+       las animaciones reducidas. Solo se detiene con el botón de pausa
+       o cuando la pestaña está oculta. */
+    const isPaused = () => userPaused || document.hidden;
 
     function updateUI() {
       slides.forEach((slide, i) => {
@@ -383,7 +382,7 @@
       }
     }
     function startTimer() {
-      if (!auto || timerId !== null || isPaused()) return;
+      if (timerId !== null || isPaused()) return;
       if (remaining <= 0) remaining = DURATION;
       startedAt = performance.now();
       timerId = setTimeout(() => { timerId = null; go(current + 1); }, remaining);
@@ -405,6 +404,7 @@
       const next = ((target % total) + total) % total;
       if (next === current) { remaining = DURATION; syncPause(); return; }
       stopTimer();
+      slider.style.setProperty('--enter-x', next > current ? '1' : '-1');
       current = next;
       remaining = DURATION;
       updateUI();
@@ -428,18 +428,8 @@
       syncPause();
     });
 
-    /* Pausa al pasar el mouse o al enfocar con teclado */
-    slider.addEventListener('mouseenter', () => { hoverPaused = true; syncPause(); });
-    slider.addEventListener('mouseleave', () => { hoverPaused = false; syncPause(); });
-    slider.addEventListener('pointerdown', () => { lastPointerAt = performance.now(); }, true);
-    slider.addEventListener('focusin', (e) => {
-      let visible = false;
-      try { visible = e.target.matches(':focus-visible'); } catch (err) { visible = false; }
-      if (visible && performance.now() - lastPointerAt > 250) { focusPaused = true; syncPause(); }
-    });
-    slider.addEventListener('focusout', (e) => {
-      if (focusPaused && !slider.contains(e.relatedTarget)) { focusPaused = false; syncPause(); }
-    });
+    /* El slider sigue avanzando aunque el mouse o el foco estén encima.
+       Solo se pausa con el botón de pausa o cuando la pestaña está oculta. */
     document.addEventListener('visibilitychange', syncPause);
 
     /* Teclado */
@@ -477,36 +467,90 @@
     window.addEventListener('scroll', onScroll, { passive: true });
   }
 
-  /* ---------- Aparición suave de bloques al hacer scroll ---------- */
+  /* ---------- Animación de bloques al hacer scroll ---------- */
   function initReveal() {
     if (!('IntersectionObserver' in window)) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const selectors = [
-      '.section-head', '.cat-card', '.accessories-band',
-      '.exp-copy', '.exp-card', '.stat', '.showroom-grid > *', '.split > *',
-      '.testimonial', '.cta-band', '.value-card', '.contact-card', '.contact-form',
-      '.faq-item', '.prose', '.product-detail-grid > .detail-info', '.cart-item'
+
+    /* Grupos de elementos: selector, animación y espera entre elementos
+       del mismo grupo (step) con un tope (max) para no retrasar demasiado. */
+    const groups = [
+      { sel: '.page-hero .container > *', anim: 'up', step: 110, max: 330 },
+      { sel: '.breadcrumb', anim: 'fade' },
+      { sel: '.section-head', anim: 'up' },
+      { sel: '.cat-card', anim: 'zoom-up', step: 100, max: 300 },
+      { sel: '.accessories-band', anim: 'zoom' },
+      { sel: '.product-card', anim: 'up', step: 80, max: 400 },
+      { sel: '.exp-copy', anim: 'left' },
+      { sel: '.exp-card', anim: 'up', step: 100, max: 300 },
+      { sel: '.stat', anim: 'zoom-up', step: 100, max: 300 },
+      { sel: '.showroom-img', anim: 'zoom' },
+      { sel: '.showroom-grid > div:not(.showroom-img)', anim: 'right' },
+      { sel: '.testimonial', anim: 'up', step: 90, max: 270 },
+      { sel: '.cta-band', anim: 'zoom-up' },
+      { sel: '.split-media', anim: 'left' },
+      { sel: '.split > div:not(.split-media)', anim: 'right' },
+      { sel: '.value-card', anim: 'up', step: 110, max: 330 },
+      { sel: '.faq-item', anim: 'up', step: 80, max: 400 },
+      { sel: '.prose > *', anim: 'up', step: 70, max: 280 },
+      { sel: '.contact-card', anim: 'up', step: 90, max: 270 },
+      { sel: '.contact-form', anim: 'right' },
+      { sel: '.map-frame', anim: 'zoom-up' },
+      { sel: '.catalog-toolbar', anim: 'up' },
+      { sel: '.catalog-meta', anim: 'fade' },
+      { sel: '.detail-media', anim: 'left' },
+      { sel: '.detail-info > *', anim: 'up', step: 65, max: 360 },
+      { sel: '.cart-item', anim: 'up', step: 80, max: 320 },
+      { sel: '.cart-sidebar', anim: 'right' },
+      { sel: '.cart-empty, .empty-state', anim: 'zoom-up' },
+      { sel: 'main .mt-32', anim: 'up' },
+      { sel: '.footer-grid > *', anim: 'up', step: 100, max: 300 },
+      { sel: '.footer-bottom', anim: 'fade' }
     ];
+
     const seen = new Set();
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) { entry.target.classList.add('in'); io.unobserve(entry.target); }
-      });
-    }, { threshold: .08, rootMargin: '0px 0px -36px 0px' });
-    selectors.forEach((sel) => {
-      document.querySelectorAll(sel).forEach((el) => {
+    const items = [];
+    groups.forEach((group) => {
+      document.querySelectorAll(group.sel).forEach((el) => {
         if (seen.has(el)) return;
         seen.add(el);
-        const siblings = el.parentElement ? Array.from(el.parentElement.children).filter((c) => c.matches && c.matches(sel)) : [];
-        const idx = siblings.indexOf(el);
+        const siblings = el.parentElement
+          ? Array.from(el.parentElement.children).filter((c) => c.matches && c.matches(group.sel))
+          : [el];
+        const idx = Math.max(0, siblings.indexOf(el));
+        const delay = group.step ? Math.min(idx * group.step, group.max || 400) : 0;
+        el.dataset.reveal = group.anim || 'up';
+        if (delay > 0) el.style.setProperty('--reveal-delay', delay + 'ms');
         el.classList.add('reveal');
-        if (idx > 0) el.style.transitionDelay = Math.min(idx * 70, 350) + 'ms';
-        io.observe(el);
+        items.push({ el, delay });
       });
     });
-    /* Red de seguridad: mostrar todo si algo quedó oculto (impresión, navegadores antiguos). */
-    const showAll = () => document.querySelectorAll('.reveal:not(.in)').forEach((el) => el.classList.add('in'));
-    setTimeout(showAll, 3200);
+
+    const finish = (el, delay) => {
+      setTimeout(() => {
+        el.classList.remove('reveal', 'in');
+        el.removeAttribute('data-reveal');
+        el.style.removeProperty('--reveal-delay');
+      }, delay + 1000);
+    };
+
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        io.unobserve(el);
+        el.classList.add('in');
+        const delay = parseFloat(el.style.getPropertyValue('--reveal-delay')) || 0;
+        finish(el, delay);
+      });
+    }, { threshold: .06, rootMargin: '0px 0px -30px 0px' });
+
+    items.forEach(({ el }) => io.observe(el));
+
+    /* Red de seguridad: mostrar todo antes de imprimir. */
+    const showAll = () => document.querySelectorAll('.reveal:not(.in)').forEach((el) => {
+      el.classList.add('in');
+      finish(el, 0);
+    });
     window.addEventListener('beforeprint', showAll);
   }
 
