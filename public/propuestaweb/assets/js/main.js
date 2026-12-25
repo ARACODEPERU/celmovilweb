@@ -144,6 +144,7 @@
         '<div class="empty-state" style="grid-column:1/-1"><h2>No encontramos modelos con ese filtro</h2><p>Prueba con otra categoría o término de búsqueda.</p><button class="btn btn-dark" type="button" id="catalog-reset">Ver todo el catálogo</button></div>';
       if (meta) meta.textContent = list.length + (list.length === 1 ? ' producto encontrado' : ' productos encontrados');
       renderChips();
+      revealScan(grid);
       const reset = document.getElementById('catalog-reset');
       if (reset) reset.addEventListener('click', () => { state = { cat: 'todos', q: '', sort: 'relevancia' }; if (search) search.value = ''; if (sort) sort.value = 'relevancia'; syncUrl(); render(); });
       syncUrl();
@@ -181,6 +182,7 @@
         '<p>Explora el catálogo y agrega tu próximo vehículo eléctrico.</p>' +
         '<a class="btn btn-primary" href="catalogo.html">Ver catálogo</a>' +
         '</div>';
+      revealScan(wrap);
       return;
     }
     const rows = cart.map((item) => {
@@ -222,6 +224,7 @@
         '<p class="cart-note">Los precios y el stock se confirman antes de cerrar la compra. Si un modelo está agotado, te ayudamos a encontrar una alternativa.</p>' +
         '<a class="btn btn-outline" href="catalogo.html">Seguir comprando</a>' +
       '</aside>';
+    revealScan(wrap);
     wrap.querySelectorAll('[data-cart-inc]').forEach((b) => b.addEventListener('click', () => changeQty(b.dataset.cartInc, 1)));
     wrap.querySelectorAll('[data-cart-dec]').forEach((b) => b.addEventListener('click', () => changeQty(b.dataset.cartDec, -1)));
     wrap.querySelectorAll('[data-cart-remove]').forEach((b) => b.addEventListener('click', () => {
@@ -468,12 +471,9 @@
   }
 
   /* ---------- Animación de bloques al hacer scroll ---------- */
-  function initReveal() {
-    if (!('IntersectionObserver' in window)) return;
-
-    /* Grupos de elementos: selector, animación y espera entre elementos
-       del mismo grupo (step) con un tope (max) para no retrasar demasiado. */
-    const groups = [
+  /* Grupos de elementos: selector, animación y espera entre elementos
+     del mismo grupo (step) con un tope (max) para no retrasar demasiado. */
+  const REVEAL_GROUPS = [
       { sel: '.page-hero .container > *', anim: 'up', step: 110, max: 330 },
       { sel: '.breadcrumb', anim: 'fade' },
       { sel: '.section-head', anim: 'up' },
@@ -507,12 +507,40 @@
       { sel: '.footer-bottom', anim: 'fade' }
     ];
 
-    const seen = new Set();
-    const items = [];
-    groups.forEach((group) => {
-      document.querySelectorAll(group.sel).forEach((el) => {
-        if (seen.has(el)) return;
-        seen.add(el);
+  let revealIO = null;
+
+  function finishReveal(el, delay) {
+    setTimeout(() => {
+      el.classList.remove('reveal', 'in');
+      el.removeAttribute('data-reveal');
+      el.style.removeProperty('--reveal-delay');
+    }, delay + 1000);
+  }
+
+  /* Prepara los bloques nuevos dentro de un contenedor (o de la página)
+     y los anima cuando entran en pantalla. Los que ya están preparados
+     o animados se dejan como están. */
+  function revealScan(root) {
+    if (!('IntersectionObserver' in window)) return;
+    if (!revealIO) {
+      revealIO = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          revealIO.unobserve(el);
+          el.classList.add('in');
+          const delay = parseFloat(el.style.getPropertyValue('--reveal-delay')) || 0;
+          finishReveal(el, delay);
+        });
+      }, { threshold: .06, rootMargin: '0px 0px -30px 0px' });
+    }
+    const scope = root || document;
+    REVEAL_GROUPS.forEach((group) => {
+      const found = [];
+      if (scope !== document && scope.matches && scope.matches(group.sel)) found.push(scope);
+      scope.querySelectorAll(group.sel).forEach((el) => found.push(el));
+      found.forEach((el) => {
+        if (el.classList.contains('reveal') || el.classList.contains('in')) return;
         const siblings = el.parentElement
           ? Array.from(el.parentElement.children).filter((c) => c.matches && c.matches(group.sel))
           : [el];
@@ -521,35 +549,19 @@
         el.dataset.reveal = group.anim || 'up';
         if (delay > 0) el.style.setProperty('--reveal-delay', delay + 'ms');
         el.classList.add('reveal');
-        items.push({ el, delay });
+        revealIO.observe(el);
       });
     });
+  }
 
-    const finish = (el, delay) => {
-      setTimeout(() => {
-        el.classList.remove('reveal', 'in');
-        el.removeAttribute('data-reveal');
-        el.style.removeProperty('--reveal-delay');
-      }, delay + 1000);
-    };
-
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const el = entry.target;
-        io.unobserve(el);
-        el.classList.add('in');
-        const delay = parseFloat(el.style.getPropertyValue('--reveal-delay')) || 0;
-        finish(el, delay);
-      });
-    }, { threshold: .06, rootMargin: '0px 0px -30px 0px' });
-
-    items.forEach(({ el }) => io.observe(el));
+  function initReveal() {
+    if (!('IntersectionObserver' in window)) return;
+    revealScan(document);
 
     /* Red de seguridad: mostrar todo antes de imprimir. */
     const showAll = () => document.querySelectorAll('.reveal:not(.in)').forEach((el) => {
       el.classList.add('in');
-      finish(el, 0);
+      finishReveal(el, 0);
     });
     window.addEventListener('beforeprint', showAll);
   }
